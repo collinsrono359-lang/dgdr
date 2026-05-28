@@ -3,6 +3,7 @@ package com.chatworld.app.ui.chat
 import android.Manifest
 import android.content.*
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Bundle
@@ -42,6 +43,7 @@ class ChatActivity : AppCompatActivity() {
 
     @Inject lateinit var prefs: PreferencesManager
     @Inject lateinit var simDetector: SimCardDetector
+    @Inject lateinit var presenceManager: PresenceManager
 
     // UI
     private lateinit var rvMessages: RecyclerView
@@ -59,6 +61,7 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var tvContactName: TextView
     private lateinit var tvStatus: TextView
     private lateinit var ivAvatar: ImageView
+    private lateinit var viewOnlineDot: View          // ← green presence dot
     private lateinit var layoutReplyPreview: View
     private lateinit var tvReplyPreview: TextView
     private lateinit var btnCloseReply: ImageButton
@@ -78,14 +81,14 @@ class ChatActivity : AppCompatActivity() {
     private val recordHandler = Handler(Looper.getMainLooper())
     private lateinit var tvRecordTimer: TextView
 
+    private var peerUserId = ""
+    private var isGroup = false
+
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { vm.sendMediaMessage(it.toString(), MessageType.IMAGE) }
     }
     private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let {
-            val name = getFileName(it)
-            vm.sendMediaMessage(it.toString(), MessageType.FILE, name)
-        }
+        uri?.let { vm.sendMediaMessage(it.toString(), MessageType.FILE, getFileName(it)) }
     }
     private val takePicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) cameraUri?.let { vm.sendMediaMessage(it.toString(), MessageType.IMAGE) }
@@ -100,6 +103,9 @@ class ChatActivity : AppCompatActivity() {
         val convId = intent.getStringExtra("conversationId") ?: return
         val name   = intent.getStringExtra("contactName") ?: ""
         val photo  = intent.getStringExtra("contactPhoto") ?: ""
+        peerUserId = intent.getStringExtra("peerId") ?: ""
+        isGroup    = intent.getBooleanExtra("isGroup", false)
+
         tvContactName.text = name.ifBlank { "Chat" }
         if (photo.isNotBlank()) ivAvatar.loadCircle(photo)
 
@@ -108,69 +114,111 @@ class ChatActivity : AppCompatActivity() {
         setupInput()
         setupSimToggle()
         observeData()
+
+        // Start watching presence for the peer user (only for 1-1 chats)
+        if (peerUserId.isNotBlank() && !isGroup) {
+            presenceManager.watchUser(peerUserId)
+            observePresence()
+        } else if (isGroup) {
+            tvStatus.text = ""
+            viewOnlineDot.visibility = View.GONE
+        }
     }
 
     private fun bindViews() {
-        rvMessages      = findViewById(R.id.rvMessages)
-        etMessage       = findViewById(R.id.etMessage)
-        btnSend         = findViewById(R.id.btnSend)
-        btnAudio        = findViewById(R.id.btnAudio)
-        btnAttach       = findViewById(R.id.btnAttach)
-        btnEmoji        = findViewById(R.id.btnEmoji)
-        btnBack         = findViewById(R.id.btnBack)
-        btnVideoCall    = findViewById(R.id.btnVideoCall)
-        btnVoiceCall    = findViewById(R.id.btnVoiceCall)
-        btnSearch       = findViewById(R.id.btnSearch)
-        btnMore         = findViewById(R.id.btnMore)
-        btnChannelToggle= findViewById(R.id.btnChannelToggle)
-        tvContactName   = findViewById(R.id.tvContactName)
-        tvStatus        = findViewById(R.id.tvStatus)
-        ivAvatar        = findViewById(R.id.ivAvatar)
+        rvMessages       = findViewById(R.id.rvMessages)
+        etMessage        = findViewById(R.id.etMessage)
+        btnSend          = findViewById(R.id.btnSend)
+        btnAudio         = findViewById(R.id.btnAudio)
+        btnAttach        = findViewById(R.id.btnAttach)
+        btnEmoji         = findViewById(R.id.btnEmoji)
+        btnBack          = findViewById(R.id.btnBack)
+        btnVideoCall     = findViewById(R.id.btnVideoCall)
+        btnVoiceCall     = findViewById(R.id.btnVoiceCall)
+        btnSearch        = findViewById(R.id.btnSearch)
+        btnMore          = findViewById(R.id.btnMore)
+        btnChannelToggle = findViewById(R.id.btnChannelToggle)
+        tvContactName    = findViewById(R.id.tvContactName)
+        tvStatus         = findViewById(R.id.tvStatus)
+        ivAvatar         = findViewById(R.id.ivAvatar)
+        viewOnlineDot    = findViewById(R.id.viewOnlineDot)
         layoutReplyPreview = findViewById(R.id.layoutReplyPreview)
-        tvReplyPreview  = findViewById(R.id.tvReplyPreview)
-        btnCloseReply   = findViewById(R.id.btnCloseReply)
-        tvSimBadge      = findViewById(R.id.tvSimBadge)
-        layoutPinnedMsg = findViewById(R.id.layoutPinnedMessage)
-        tvPinnedMsg     = findViewById(R.id.tvPinnedMessage)
-        searchBar       = findViewById(R.id.etSearch)
-        layoutSearch    = findViewById(R.id.layoutSearch)
-        layoutToolbar   = findViewById(R.id.layoutToolbar)
-        tvTyping        = findViewById(R.id.tvTypingIndicator)
-        tvRecordTimer   = findViewById(R.id.tvRecordTimer)
+        tvReplyPreview   = findViewById(R.id.tvReplyPreview)
+        btnCloseReply    = findViewById(R.id.btnCloseReply)
+        tvSimBadge       = findViewById(R.id.tvSimBadge)
+        layoutPinnedMsg  = findViewById(R.id.layoutPinnedMessage)
+        tvPinnedMsg      = findViewById(R.id.tvPinnedMessage)
+        searchBar        = findViewById(R.id.etSearch)
+        layoutSearch     = findViewById(R.id.layoutSearch)
+        layoutToolbar    = findViewById(R.id.layoutToolbar)
+        tvTyping         = findViewById(R.id.tvTypingIndicator)
+        tvRecordTimer    = findViewById(R.id.tvRecordTimer)
     }
+
+    // ── Presence ──────────────────────────────────────────────────────────
+
+    private fun observePresence() {
+        lifecycleScope.launch {
+            presenceManager.watchedUsers.collect { users ->
+                val peer = users[peerUserId] ?: return@collect
+                updatePresenceUI(peer.isOnline, peer.lastSeen)
+            }
+        }
+    }
+
+    private fun updatePresenceUI(isOnline: Boolean, lastSeen: Long) {
+        if (isOnline) {
+            viewOnlineDot.visibility = View.VISIBLE
+            viewOnlineDot.setBackgroundResource(R.drawable.bg_online_dot)  // green circle
+            tvStatus.text = "Online"
+            tvStatus.setTextColor(Color.parseColor("#4CAF50"))
+        } else {
+            viewOnlineDot.visibility = View.VISIBLE
+            viewOnlineDot.setBackgroundResource(R.drawable.bg_offline_dot) // grey circle
+            tvStatus.text = presenceManager.formatPresence(peerUserId)
+            tvStatus.setTextColor(Color.parseColor("#9E9E9E"))
+        }
+    }
+
+    // ── RecyclerView ──────────────────────────────────────────────────────
 
     private fun setupRecyclerView() {
         adapter = MessageAdapter(
-            currentUserId = prefs.currentUserId,
+            currentUserId  = prefs.currentUserId,
             onLongClick    = { showMessageMenu(it) },
             onMediaClick   = { openMedia(it) },
             onLinkClick    = { openUrl(it) },
             onPhoneClick   = { dialNumber(it) },
             onEmailClick   = { sendEmail(it) },
             onCopyClick    = { label, value -> copyToClipboard(label, value); toast("Copied!") },
-            onReplyClick   = { },
-            onReactionClick = { },
+            onReplyClick   = { vm.setReply(it); etMessage.showKeyboard() },
+            onReactionClick = { /* emoji picker */ },
             onStarClick    = { msg -> vm.starMessage(msg.id, !msg.isStarred) }
         )
         rvMessages.layoutManager = LinearLayoutManager(this).also { it.stackFromEnd = true }
         rvMessages.adapter = adapter
     }
 
+    // ── Input ─────────────────────────────────────────────────────────────
+
     private fun setupInput() {
         etMessage.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {
                 val hasText = !s.isNullOrBlank()
-                btnSend.visibility = if (hasText) View.VISIBLE else View.GONE
-                btnAudio.visibility = if (hasText) View.GONE else View.VISIBLE
+                btnSend.visibility  = if (hasText) View.VISIBLE else View.GONE
+                btnAudio.visibility = if (hasText) View.GONE   else View.VISIBLE
                 if (hasText) vm.onTypingStart() else vm.onTypingStop()
             }
             override fun afterTextChanged(s: Editable?) {}
         })
 
         btnSend.setOnClickListener {
-            val text = etMessage.text?.toString() ?: ""
-            if (text.isNotBlank()) { vm.sendMessage(text); etMessage.setText("") }
+            val text = etMessage.text?.toString()?.trim() ?: ""
+            if (text.isNotBlank()) {
+                vm.sendMessage(text)
+                etMessage.setText("")
+            }
         }
 
         btnAttach.setOnClickListener { showAttachmentSheet() }
@@ -178,6 +226,9 @@ class ChatActivity : AppCompatActivity() {
         btnAudio.setOnLongClickListener {
             if (checkAudioPermission()) startVoiceRecording()
             true
+        }
+        btnAudio.setOnClickListener {
+            if (isRecording) stopVoiceRecording()
         }
 
         btnBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
@@ -200,6 +251,8 @@ class ChatActivity : AppCompatActivity() {
         })
     }
 
+    // ── SIM Toggle ────────────────────────────────────────────────────────
+
     private fun setupSimToggle() {
         val sims = simDetector.getSimCards()
         if (sims.size <= 1) { tvSimBadge.visibility = View.GONE; return }
@@ -209,10 +262,10 @@ class ChatActivity : AppCompatActivity() {
     }
 
     private fun updateSimBadge() {
-        val ch = vm.messageChannel.value
+        val ch  = vm.messageChannel.value
         val sim = vm.selectedSim.value
         tvSimBadge.text = when (ch) {
-            MessageChannel.SMS -> "SMS · SIM${(sim?.slotIndex ?: 0) + 1} · ${sim?.carrierName ?: ""}"
+            MessageChannel.SMS      -> "SMS · SIM${(sim?.slotIndex ?: 0) + 1} · ${sim?.carrierName ?: ""}"
             MessageChannel.INTERNET -> "Internet"
         }
         btnChannelToggle.setImageResource(
@@ -223,7 +276,8 @@ class ChatActivity : AppCompatActivity() {
     private fun showSimChannelMenu() {
         val options = mutableListOf("Internet")
         simDetector.getSimCards().forEach { sim ->
-            options.add("SIM${sim.slotIndex + 1} · ${sim.carrierName}" + (if (sim.phoneNumber.isNotBlank()) " (${sim.phoneNumber})" else ""))
+            options.add("SIM${sim.slotIndex + 1} · ${sim.carrierName}" +
+                    if (sim.phoneNumber.isNotBlank()) " (${sim.phoneNumber})" else "")
         }
         MaterialAlertDialogBuilder(this)
             .setTitle("Send via")
@@ -239,24 +293,27 @@ class ChatActivity : AppCompatActivity() {
             }.show()
     }
 
+    // ── Observe ───────────────────────────────────────────────────────────
+
     private fun observeData() {
         lifecycleScope.launch {
             vm.messages.collect { messages ->
                 val items = buildChatItems(messages)
                 adapter.submitList(items)
-                rvMessages.scrollToPosition(adapter.itemCount - 1)
+                if (items.isNotEmpty()) rvMessages.scrollToPosition(adapter.itemCount - 1)
             }
         }
         lifecycleScope.launch {
             vm.conversation.collect { conv ->
                 conv ?: return@collect
-                // Typing
                 val typing = conv.typingUserIds.isNotEmpty() &&
                              conv.typingUserIds.none { it == prefs.currentUserId }
                 tvTyping.visibility = if (typing) View.VISIBLE else View.GONE
-                tvStatus.visibility = if (typing) View.GONE else View.VISIBLE
+                // Only hide status text with typing if NOT also showing presence
+                if (!isGroup && peerUserId.isBlank()) {
+                    tvStatus.visibility = if (typing) View.GONE else View.VISIBLE
+                }
                 if (typing) tvTyping.text = if (conv.isGroup) "${conv.typingUserIds.size} typing…" else "typing…"
-                // Pinned message
                 if (conv.pinnedMessageId.isNotBlank()) {
                     layoutPinnedMsg.visibility = View.VISIBLE
                     tvPinnedMsg.text = "📌 ${conv.pinnedMessageContent}"
@@ -284,6 +341,8 @@ class ChatActivity : AppCompatActivity() {
         return items
     }
 
+    // ── Message Menu ──────────────────────────────────────────────────────
+
     private fun showMessageMenu(msg: Message) {
         val sheet = BottomSheetDialog(this)
         sheet.setContentView(R.layout.sheet_message_options)
@@ -293,13 +352,13 @@ class ChatActivity : AppCompatActivity() {
         sheet.findViewById<ListView>(R.id.lvOptions)?.setOnItemClickListener { _, _, pos, _ ->
             sheet.dismiss()
             when (actions[pos]) {
-                "Reply"        -> { vm.setReply(msg); etMessage.showKeyboard() }
-                "Copy"         -> { copyToClipboard("Message", msg.content); toast("Copied") }
-                "Star/Unstar"  -> vm.starMessage(msg.id, !msg.isStarred)
-                "Forward"      -> showForwardSheet(msg)
-                "Pin"          -> vm.pinMessage(msg.id, msg.content)
-                "Delete"       -> confirmDeleteMessage(msg)
-                "React"        -> showEmojiReact(msg)
+                "Reply"       -> { vm.setReply(msg); etMessage.showKeyboard() }
+                "Copy"        -> { copyToClipboard("Message", msg.content); toast("Copied") }
+                "Star/Unstar" -> vm.starMessage(msg.id, !msg.isStarred)
+                "Forward"     -> showForwardSheet(msg)
+                "Pin"         -> vm.pinMessage(msg.id, msg.content)
+                "Delete"      -> confirmDeleteMessage(msg)
+                "React"       -> showEmojiReact(msg)
             }
         }
         sheet.show()
@@ -309,42 +368,35 @@ class ChatActivity : AppCompatActivity() {
         val isOwn = msg.senderId == prefs.currentUserId
         val options = if (isOwn) arrayOf("Delete for me", "Delete for everyone") else arrayOf("Delete for me")
         MaterialAlertDialogBuilder(this).setTitle("Delete message")
-            .setItems(options) { _, idx ->
-                if (idx == 0 || !isOwn) vm.deleteMessage(msg.id)
-                else vm.deleteMessage(msg.id) // "for everyone" — same in Firestore approach
-            }.show()
+            .setItems(options) { _, _ -> vm.deleteMessage(msg.id) }.show()
     }
 
     private fun showForwardSheet(msg: Message) {
-        // In a real app, show conversation picker. Here we show a simple dialog.
-        toast("Select conversations to forward to")
+        toast("Long-press conversations in Chats to forward")
     }
 
     private fun showEmojiReact(msg: Message) {
-        val emojis = listOf("👍","❤️","😂","😮","😢","🙏")
+        val emojis = listOf("👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "👏")
         MaterialAlertDialogBuilder(this)
             .setTitle("React")
-            .setItems(emojis.toTypedArray()) { _, idx ->
-                // vm.addReaction(msg.id, prefs.currentUserId, emojis[idx])
-            }.show()
+            .setItems(emojis.toTypedArray()) { _, _ -> }.show()
     }
+
+    // ── Attachment ────────────────────────────────────────────────────────
 
     private fun showAttachmentSheet() {
         val sheet = BottomSheetDialog(this)
         sheet.setContentView(R.layout.sheet_attachments)
         sheet.findViewById<LinearLayout>(R.id.btnCamera)?.setOnClickListener {
             sheet.dismiss()
-            val uri = createImageUri()
-            cameraUri = uri
-            takePicture.launch(uri)
+            cameraUri = createImageUri()
+            takePicture.launch(cameraUri)
         }
         sheet.findViewById<LinearLayout>(R.id.btnGallery)?.setOnClickListener {
-            sheet.dismiss()
-            pickImage.launch("image/*")
+            sheet.dismiss(); pickImage.launch("image/*")
         }
         sheet.findViewById<LinearLayout>(R.id.btnFile)?.setOnClickListener {
-            sheet.dismiss()
-            pickFile.launch("*/*")
+            sheet.dismiss(); pickFile.launch("*/*")
         }
         sheet.show()
     }
@@ -367,19 +419,19 @@ class ChatActivity : AppCompatActivity() {
     private fun confirmClearChat() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Clear Chat")
-            .setMessage("All messages in this chat will be deleted. Cannot be undone.")
-            .setPositiveButton("Clear") { _, _ ->
-                // vm.clearAllMessages()
-                toast("Chat cleared")
-            }.setNegativeButton("Cancel", null).show()
+            .setMessage("All messages will be deleted locally. This cannot be undone.")
+            .setPositiveButton("Clear") { _, _ -> vm.clearLocalMessages() }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun toggleSearch() {
         val visible = layoutSearch.visibility == View.VISIBLE
-        layoutSearch.visibility = if (visible) View.GONE else View.VISIBLE
+        layoutSearch.visibility  = if (visible) View.GONE    else View.VISIBLE
         layoutToolbar.visibility = if (visible) View.VISIBLE else View.GONE
         if (!visible) searchBar.showKeyboard()
     }
+
+    // ── Calls ─────────────────────────────────────────────────────────────
 
     private fun startCall(isVideo: Boolean) {
         val conv = vm.conversation.value ?: return
@@ -390,6 +442,8 @@ class ChatActivity : AppCompatActivity() {
         })
     }
 
+    // ── Media ─────────────────────────────────────────────────────────────
+
     private fun openMedia(msg: Message) {
         if (msg.type == MessageType.IMAGE) {
             startActivity(Intent(this, ImageViewerActivity::class.java).apply {
@@ -397,6 +451,8 @@ class ChatActivity : AppCompatActivity() {
             })
         }
     }
+
+    // ── Voice ─────────────────────────────────────────────────────────────
 
     private fun checkAudioPermission(): Boolean {
         return if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
@@ -417,6 +473,7 @@ class ChatActivity : AppCompatActivity() {
         }
         tvRecordTimer.visibility = View.VISIBLE
         recordHandler.post(recordTick)
+        toast("Recording… tap mic to stop")
     }
 
     private val recordTick = object : Runnable {
@@ -454,5 +511,6 @@ class ChatActivity : AppCompatActivity() {
         super.onDestroy()
         vm.onTypingStop()
         if (isRecording) stopVoiceRecording()
+        if (peerUserId.isNotBlank()) presenceManager.stopWatching(peerUserId)
     }
 }

@@ -62,9 +62,9 @@ class ChatViewModel @Inject constructor(
 
     fun init(convId: String) {
         _conversationId.value = convId
-        _messageChannel.value = try {
+        _messageChannel.value = runCatching {
             MessageChannel.valueOf(prefs.defaultMessageChannel)
-        } catch (_: Exception) { MessageChannel.INTERNET }
+        }.getOrDefault(MessageChannel.INTERNET)
 
         viewModelScope.launch {
             msgRepo.listenRemoteMessages(convId).collect { msgs ->
@@ -80,8 +80,10 @@ class ChatViewModel @Inject constructor(
         val trimmed = text.trim().ifBlank { return }
         val convId = _conversationId.value.ifBlank { return }
         val senderId = prefs.currentUserId
-        val detected = detector.detect(trimmed)
-        val type = detector.getMessageType(trimmed)
+        if (senderId.isBlank()) return
+
+        val detected = runCatching { detector.detect(trimmed) }.getOrDefault(emptyList())
+        val type = runCatching { detector.getMessageType(trimmed) }.getOrDefault(MessageType.TEXT)
         val reply = _replyTo.value
         val sim = _selectedSim.value
 
@@ -109,7 +111,7 @@ class ChatViewModel @Inject constructor(
             } else {
                 sendSms(msg)
             }
-            checkAutoReply(trimmed)
+            runCatching { checkAutoReply(trimmed) }
         }
     }
 
@@ -118,26 +120,27 @@ class ChatViewModel @Inject constructor(
         val recipientPhone = getRecipientPhone()
         if (recipientPhone.isBlank()) { msgRepo.updateStatus(msg.id, MessageStatus.FAILED); return }
 
-        val sentIntent = PendingIntent.getBroadcast(ctx, msg.id.hashCode(),
+        val sentIntent = PendingIntent.getBroadcast(
+            ctx, msg.id.hashCode(),
             Intent(ctx, SmsSentReceiver::class.java).apply { putExtra("msgId", msg.id) },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val deliveredIntent = PendingIntent.getBroadcast(ctx, msg.id.hashCode() + 1,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val deliveredIntent = PendingIntent.getBroadcast(
+            ctx, msg.id.hashCode() + 1,
             Intent(ctx, SmsDeliveredReceiver::class.java).apply { putExtra("msgId", msg.id) },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-
-        val sim = _selectedSim.value
-        try {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching {
             simDetector.sendSms(recipientPhone, msg.content, sim?.subscriptionId ?: -1, sentIntent, deliveredIntent)
-        } catch (e: Exception) {
-            msgRepo.updateStatus(msg.id, MessageStatus.FAILED)
-        }
+        }.onFailure { msgRepo.updateStatus(msg.id, MessageStatus.FAILED) }
     }
+
+    private val sim get() = _selectedSim.value
 
     private fun getRecipientPhone(): String {
         val conv = conversation.value ?: return ""
         val myUid = prefs.currentUserId
         val otherId = conv.participantIds.firstOrNull { it != myUid } ?: return ""
-        // In real app, look up phone from contacts/users
         return otherId
     }
 
@@ -183,6 +186,10 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    fun clearLocalMessages() = viewModelScope.launch {
+        msgRepo.deleteAllInConversation(_conversationId.value)
+    }
+
     fun setReply(msg: Message) { _replyTo.value = msg }
     fun clearReply() { _replyTo.value = null }
     fun setChannel(ch: MessageChannel) { _messageChannel.value = ch }
@@ -209,12 +216,14 @@ class ChatViewModel @Inject constructor(
     fun onTypingStart() = viewModelScope.launch {
         if (!_isTyping.value) {
             _isTyping.value = true
-            convRepo.updateTyping(_conversationId.value, prefs.currentUserId, true)
+            runCatching { convRepo.updateTyping(_conversationId.value, prefs.currentUserId, true) }
         }
     }
     fun onTypingStop() = viewModelScope.launch {
-        _isTyping.value = false
-        convRepo.updateTyping(_conversationId.value, prefs.currentUserId, false)
+        if (_isTyping.value) {
+            _isTyping.value = false
+            runCatching { convRepo.updateTyping(_conversationId.value, prefs.currentUserId, false) }
+        }
     }
     fun searchMessages(q: String) = msgRepo.searchMessages(_conversationId.value, q)
 }

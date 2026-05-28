@@ -1,77 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#F0F0F0">
 
-    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp"
-        android:background="@color/colorToolbar"
-        android:orientation="horizontal" android:gravity="center_vertical" android:padding="4dp">
+    <!-- Toolbar -->
+    <LinearLayout android:id="@+id/layoutToolbar"
+        android:layout_width="match_parent" android:layout_height="56dp"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="8dp" android:paddingEnd="8dp" android:background="#075E54">
         <ImageButton android:id="@+id/btnBack"
             android:layout_width="40dp" android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_arrow_back" android:tint="@color/white"/>
+            android:src="@drawable/ic_back" android:background="?attr/selectableItemBackgroundBorderless"
+            android:tint="#FFFFFF"/>
         <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="Create Group"
-            android:textSize="18sp" android:textStyle="bold" android:textColor="@color/white"
-            android:layout_marginStart="8dp"/>
-        <Button android:id="@+id/btnCreate"
-            android:layout_width="wrap_content" android:layout_height="36dp"
-            android:text="Create"
-            android:backgroundTint="@color/white"
-            android:textColor="@color/colorPrimary"
-            android:enabled="false"/>
+            android:layout_weight="1" android:text="New Group"
+            android:textColor="#FFFFFF" android:textSize="18sp" android:fontFamily="sans-serif-medium"
+            android:paddingStart="8dp"/>
     </LinearLayout>
 
-    <!-- Group info -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="horizontal" android:padding="12dp"
-        android:background="@color/colorSurface" android:gravity="center_vertical">
-        <FrameLayout android:layout_width="60dp" android:layout_height="60dp">
-            <de.hdodenhof.circleimageview.CircleImageView
-                android:id="@+id/ivGroupPhoto"
-                android:layout_width="60dp" android:layout_height="60dp"
-                android:src="@drawable/ic_person"
-                android:background="@color/colorInputBackground"/>
-            <ImageView android:layout_width="20dp" android:layout_height="20dp"
-                android:layout_gravity="bottom|end"
-                android:src="@drawable/ic_add_chat"
-                android:background="@color/colorPrimary"
-                android:tint="@color/white"/>
-        </FrameLayout>
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="12dp">
-            <EditText android:id="@+id/etGroupName"
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="16dp">
+
+            <!-- Group Photo -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center" android:padding="8dp">
+                <ImageView android:id="@+id/ivGroupPhoto"
+                    android:layout_width="100dp" android:layout_height="100dp"
+                    android:src="@drawable/ic_group_placeholder"
+                    android:background="@drawable/bg_online_dot"
+                    android:scaleType="centerCrop" android:clickable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Tap to add photo" android:textSize="12sp"
+                    android:textColor="#666666" android:layout_marginTop="4dp"/>
+            </LinearLayout>
+
+            <!-- Group Name -->
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:hint="Group name" android:textSize="16sp"
-                android:background="@null"/>
-            <EditText android:id="@+id/etDescription"
+                android:layout_marginTop="12dp" android:hint="Group Name *"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etGroupName"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:maxLength="100" android:inputType="textCapSentences"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Description -->
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:hint="Description (optional)" android:textSize="13sp"
-                android:background="@null"/>
+                android:layout_marginTop="12dp" android:hint="Description (optional)"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etDescription"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:maxLines="3" android:maxLength="500" android:inputType="textMultiLine"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Category -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:hint="Category (e.g. Business, Friends)"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etCategory"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Max Members -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:hint="Max Members (default 256)"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etMaxMembers"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:inputType="number"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Toggles -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:background="#FFFFFF"
+                android:layout_marginTop="16dp" android:padding="8dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                    android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="Public Group"
+                        android:textSize="15sp" android:paddingStart="8dp"/>
+                    <Switch android:id="@+id/switchPublic"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                    android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="Require Approval to Join"
+                        android:textSize="15sp" android:paddingStart="8dp"/>
+                    <Switch android:id="@+id/switchRequireApproval"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                    android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="Invite Only"
+                        android:textSize="15sp" android:paddingStart="8dp"/>
+                    <Switch android:id="@+id/switchInviteOnly"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Selected Members Horizontal -->
+            <TextView android:id="@+id/tvSelectedCount"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Select members" android:textSize="14sp" android:textColor="#075E54"
+                android:layout_marginTop="16dp" android:paddingStart="4dp"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvSelected"
+                android:layout_width="match_parent" android:layout_height="80dp"
+                android:layout_marginTop="4dp" android:visibility="visible"/>
+
+            <!-- Contact List -->
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvContacts"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:nestedScrollingEnabled="false"/>
+
         </LinearLayout>
+    </ScrollView>
+
+    <!-- Create Button -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="16dp" android:background="#FFFFFF">
+        <ProgressBar android:id="@+id/progressBar"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:visibility="gone" android:layout_marginEnd="8dp"/>
+        <Button android:id="@+id/btnCreate"
+            android:layout_width="match_parent" android:layout_height="48dp"
+            android:text="CREATE GROUP" android:enabled="false"
+            android:backgroundTint="#075E54" android:textColor="#FFFFFF"/>
     </LinearLayout>
-
-    <!-- Selected members strip -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvSelected"
-        android:layout_width="match_parent" android:layout_height="80dp"
-        android:paddingHorizontal="8dp"
-        android:background="@color/colorSurface"/>
-
-    <TextView android:id="@+id/tvSelectedCount"
-        android:layout_width="match_parent" android:layout_height="36dp"
-        android:text="Select members"
-        android:textSize="12sp" android:textColor="@color/colorTextSecondary"
-        android:paddingHorizontal="16dp" android:gravity="center_vertical"
-        android:background="#F5F5F5"/>
-
-    <ProgressBar android:id="@+id/progressBar"
-        android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_gravity="center" android:visibility="gone"/>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvContacts"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"/>
 </LinearLayout>

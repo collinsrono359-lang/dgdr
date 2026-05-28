@@ -45,9 +45,7 @@
         android:largeHeap="true"
         android:usesCleartextTraffic="false">
 
-        <!-- Required for SMS app role -->
-        <activity
-            android:name="com.android.internal.app.ChooserActivity"
+        <activity android:name="com.android.internal.app.ChooserActivity"
             tools:ignore="InternalInsets"/>
 
         <!-- File Provider for camera/media -->
@@ -61,7 +59,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- ── Activities ────────────────────────────────────────────────────── -->
+        <!-- ── Activities ──────────────────────────────────────────────── -->
 
         <activity android:name=".ui.splash.SplashActivity"
             android:exported="true"
@@ -71,7 +69,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Required SMS app role intents -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SENDTO" />
@@ -90,15 +87,12 @@
         <activity android:name=".ui.permissions.PermissionsActivity"
             android:exported="false" android:noHistory="true"/>
 
-        <!-- Auth activities -->
+        <!-- Auth -->
         <activity android:name=".ui.auth.GoogleAuthActivity"
             android:exported="false" android:noHistory="true"/>
-
         <activity android:name=".ui.auth.EmailAuthActivity"
             android:exported="false"
-            android:noHistory="false"
             android:windowSoftInputMode="adjustResize"/>
-
         <activity android:name=".ui.auth.ProfileSetupActivity"
             android:exported="false" android:windowSoftInputMode="adjustResize"/>
 
@@ -127,10 +121,19 @@
             android:theme="@style/Theme.ChatWorld"
             android:launchMode="singleTop"/>
 
-        <!-- Other screens -->
+        <!-- Group activities -->
         <activity android:name=".ui.group.CreateGroupActivity"
-            android:exported="false" android:windowSoftInputMode="adjustResize"/>
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
 
+        <activity android:name=".ui.group.GroupInfoActivity"
+            android:exported="false"/>
+
+        <activity android:name=".ui.group.EditGroupInfoActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
+
+        <!-- Other screens -->
         <activity android:name=".ui.settings.SettingsActivity"
             android:exported="false"/>
 
@@ -141,21 +144,25 @@
             android:exported="false"/>
 
         <activity android:name=".ui.autoreply.AutoReplyActivity"
-            android:exported="false" android:windowSoftInputMode="adjustResize"/>
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
 
         <activity android:name=".ui.scheduled.ScheduledActivity"
-            android:exported="false" android:windowSoftInputMode="adjustResize"/>
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
 
         <activity android:name=".ui.blocked.BlockedActivity"
             android:exported="false"/>
 
         <activity android:name=".ui.imageviewer.ImageViewerActivity"
-            android:exported="false" android:theme="@style/Theme.ChatWorld.Dark"/>
+            android:exported="false"
+            android:theme="@style/Theme.ChatWorld.Dark"/>
 
         <activity android:name=".ui.ai.AiAutoReplySettingsActivity"
-            android:exported="false" android:windowSoftInputMode="adjustResize"/>
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
 
-        <!-- ── Services ──────────────────────────────────────────────────────── -->
+        <!-- ── Services ──────────────────────────────────────────────── -->
 
         <service android:name=".services.MessengerFirebaseMessagingService"
             android:exported="false">
@@ -168,9 +175,8 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
 
-        <!-- ── Receivers ─────────────────────────────────────────────────────── -->
+        <!-- ── Receivers ─────────────────────────────────────────────── -->
 
-        <!-- SMS default app required receivers -->
         <receiver android:name=".services.SmsReceiver"
             android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">

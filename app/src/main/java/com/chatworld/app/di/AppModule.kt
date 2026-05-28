@@ -5,6 +5,8 @@ import androidx.room.Room
 import com.chatworld.app.BuildConfig
 import com.chatworld.app.data.local.database.AppDatabase
 import com.chatworld.app.data.local.dao.*
+import com.chatworld.app.data.supabase.SupabaseGroupSource
+import com.chatworld.app.utils.NetworkUtils
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,7 +39,7 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext ctx: Context): AppDatabase =
-        Room.databaseBuilder(ctx, AppDatabase::class.java, "chatworld_v2.db")
+        Room.databaseBuilder(ctx, AppDatabase::class.java, "chatworld_v3.db")
             .fallbackToDestructiveMigration()
             .build()
 
